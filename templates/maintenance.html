@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Maintenance management</h1>
+<p class="muted">Only administrators can manage maintenance records. Each record belongs to a single vehicle.</p>
+
+<div class="card">
+  <h3>Maintenance records</h3>
+  <table>
+    <tr><th>ID</th><th>Vehicle</th><th>Plate</th><th>Service date</th><th>Description</th><th>Cost (TRY)</th><th>Next service</th><th>Actions</th></tr>
+    {% for m in records %}
+    <tr>
+      <td>{{ m.maintenance_id }}</td><td>{{ m.vehicle }}</td><td>{{ m.plate_no }}</td>
+      <td>{{ m.service_date }}</td><td>{{ m.description }}</td><td>{{ m.cost }}</td>
+      <td>{{ m.next_service_date or '—' }}</td>
+      <td>
+        <details>
+          <summary class="btn">Edit</summary>
+          <form method="post" action="{{ url_for('update_maintenance', maintenance_id=m.maintenance_id) }}" class="formgrid">
+            <select name="vehicle_id" required>
+              {% for v in vehicles %}<option value="{{ v.vehicle_id }}" {% if v.vehicle_id==m.vehicle_id %}selected{% endif %}>{{ v.brand }} {{ v.model }} — {{ v.plate_no }}</option>{% endfor %}
+            </select>
+            <label>Service date</label><input type="date" name="service_date" value="{{ m.service_date }}" required>
+            <input name="description" value="{{ m.description }}" maxlength="250" required>
+            <input type="number" name="cost" min="0" step="0.01" value="{{ m.cost }}" required>
+            <label>Next service</label><input type="date" name="next_service_date" value="{{ m.next_service_date or '' }}">
+            <button>Save changes</button>
+          </form>
+        </details>
+        <form class="inline" method="post" action="{{ url_for('delete_maintenance', maintenance_id=m.maintenance_id) }}" onsubmit="return confirm('Delete this maintenance record?')">
+          <button class="danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="muted">No maintenance records found.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h3>Add maintenance record</h3>
+  {% if vehicles %}
+  <form method="post" action="{{ url_for('add_maintenance') }}" class="formgrid">
+    <select name="vehicle_id" required>
+      {% for v in vehicles %}<option value="{{ v.vehicle_id }}">{{ v.brand }} {{ v.model }} — {{ v.plate_no }}</option>{% endfor %}
+    </select>
+    <label>Service date</label><input type="date" name="service_date" required>
+    <input name="description" placeholder="Service description" maxlength="250" required>
+    <input type="number" name="cost" min="0" step="0.01" placeholder="Cost (TRY)" required>
+    <label>Next service</label><input type="date" name="next_service_date">
+    <button>Add record</button>
+  </form>
+  <p class="muted">The next service date is optional. Setting a vehicle's status to MAINTENANCE is done from the vehicle inventory page.</p>
+  {% else %}
+  <p class="muted">There are no vehicles in the fleet yet, so a maintenance record cannot be created.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Maintenance cost per vehicle</h3>
+  <table>
+    <tr><th>Vehicle</th><th>Plate</th><th>Records</th><th>Total cost (TRY)</th><th>Last service</th></tr>
+    {% for s in summary %}
+    <tr><td>{{ s.vehicle }}</td><td>{{ s.plate_no }}</td><td>{{ s.record_count }}</td><td>{{ s.total_cost }}</td><td>{{ s.last_service or '—' }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

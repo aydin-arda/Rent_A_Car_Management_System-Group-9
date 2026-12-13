@@ -35,11 +35,13 @@ docker compose down -v
 Passwords are stored as Werkzeug-generated password hashes in `app_users.password_hash`, not as plaintext.
 
 ## Roles
-- **ADMIN**: view inventory and bookings; insert, update and delete vehicles; create bookings for customers; update booking status.
+- **ADMIN**: view inventory and bookings; insert, update and delete vehicles; create bookings for customers; update booking status; manage customer, payment and vehicle maintenance records.
 - **CUSTOMER**: view inventory; create and view their own booking requests.
 
 ## Database
 PostgreSQL 16. Schema and sample records are initialized from `init.sql` on the first database startup. There are seven entities/tables: `app_users`, `branches`, `customers`, `vehicles`, `bookings`, `payments`, and `maintenance_records`.
+
+The `/maintenance` page (administrators only) lists the service history of every vehicle, supports insert, update and delete on `maintenance_records`, and reports the total service cost and last service date per vehicle.
 
 ## Important deployment notes
 This is a local, reproducible course-project setup, not a production-hardened service. Before public deployment:

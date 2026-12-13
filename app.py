@@ -367,6 +367,95 @@ def delete_payment(payment_id):
     return redirect(url_for("payments"))
 
 
+@app.route("/maintenance")
+@role_required("ADMIN")
+def maintenance():
+    with db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("""SELECT m.maintenance_id, m.vehicle_id, m.service_date, m.description,
+                                  m.cost, m.next_service_date,
+                                  v.brand || ' ' || v.model AS vehicle, v.plate_no
+                           FROM maintenance_records m
+                           JOIN vehicles v ON v.vehicle_id = m.vehicle_id
+                           ORDER BY m.service_date DESC, m.maintenance_id DESC""")
+            records = cur.fetchall()
+            cur.execute("""SELECT vehicle_id, brand, model, plate_no FROM vehicles
+                           ORDER BY brand, model""")
+            vehicle_rows = cur.fetchall()
+            cur.execute("""SELECT v.brand || ' ' || v.model AS vehicle, v.plate_no,
+                                  COUNT(m.maintenance_id) AS record_count,
+                                  COALESCE(SUM(m.cost), 0) AS total_cost,
+                                  MAX(m.service_date) AS last_service
+                           FROM vehicles v
+                           LEFT JOIN maintenance_records m ON m.vehicle_id = v.vehicle_id
+                           GROUP BY v.vehicle_id, v.brand, v.model, v.plate_no
+                           ORDER BY total_cost DESC, v.plate_no""")
+            summary = cur.fetchall()
+    return render_template("maintenance.html", records=records, vehicles=vehicle_rows, summary=summary)
+
+def _maintenance_form():
+    cost = float(request.form["cost"])
+    if cost < 0:
+        raise ValueError("Maintenance cost cannot be negative.")
+    description = request.form["description"].strip()
+    if not description:
+        raise ValueError("Service description is required.")
+    service_date = date.fromisoformat(request.form["service_date"])
+    next_service_raw = request.form.get("next_service_date", "").strip()
+    next_service_date = date.fromisoformat(next_service_raw) if next_service_raw else None
+    if next_service_date and next_service_date <= service_date:
+        raise ValueError("Next service date must be later than the service date.")
+    return request.form["vehicle_id"], service_date, description, cost, next_service_date
+
+@app.route("/maintenance/add", methods=["POST"])
+@role_required("ADMIN")
+def add_maintenance():
+    try:
+        vehicle_id, service_date, description, cost, next_service_date = _maintenance_form()
+        with db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""INSERT INTO maintenance_records
+                    (vehicle_id, service_date, description, cost, next_service_date)
+                    VALUES (%s, %s, %s, %s, %s)""",
+                    (vehicle_id, service_date, description, cost, next_service_date))
+        flash("Maintenance record added successfully.", "success")
+    except Exception as e:
+        flash(f"Could not add maintenance record. Check the vehicle and service details. ({e})", "error")
+    return redirect(url_for("maintenance"))
+
+@app.route("/maintenance/<int:maintenance_id>/update", methods=["POST"])
+@role_required("ADMIN")
+def update_maintenance(maintenance_id):
+    try:
+        vehicle_id, service_date, description, cost, next_service_date = _maintenance_form()
+        with db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""UPDATE maintenance_records SET vehicle_id=%s, service_date=%s,
+                               description=%s, cost=%s, next_service_date=%s
+                               WHERE maintenance_id=%s""",
+                    (vehicle_id, service_date, description, cost, next_service_date, maintenance_id))
+                if cur.rowcount == 0:
+                    raise ValueError("Maintenance record not found.")
+        flash("Maintenance record updated successfully.", "success")
+    except Exception as e:
+        flash(f"Could not update maintenance record. Check the service details. ({e})", "error")
+    return redirect(url_for("maintenance"))
+
+@app.route("/maintenance/<int:maintenance_id>/delete", methods=["POST"])
+@role_required("ADMIN")
+def delete_maintenance(maintenance_id):
+    try:
+        with db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM maintenance_records WHERE maintenance_id=%s", (maintenance_id,))
+                if cur.rowcount == 0:
+                    raise ValueError("Maintenance record not found.")
+        flash("Maintenance record deleted successfully.", "success")
+    except Exception as e:
+        flash(f"Could not delete maintenance record: {e}", "error")
+    return redirect(url_for("maintenance"))
+
+
 @app.route("/health")
 def health():
     return {"status":"ok"}

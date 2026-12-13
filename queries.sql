@@ -25,3 +25,17 @@ FROM vehicles
 WHERE daily_rate > (SELECT AVG(daily_rate) FROM vehicles)
 ORDER BY daily_rate DESC;
 -- With the six seeded vehicles, the average daily rate is 1,916.67 TRY. Expected rows include Hyundai Tucson (2,600), Peugeot 2008 (2,450), Volkswagen Golf (2,100), and any other vehicle whose rate is above the calculated average.
+
+-- Query 4 — LEFT JOIN with GROUP BY and HAVING: vehicles whose recorded maintenance cost exceeds 5,000 TRY
+SELECT v.vehicle_id,
+       v.brand || ' ' || v.model AS vehicle,
+       v.plate_no,
+       COUNT(m.maintenance_id) AS service_count,
+       COALESCE(SUM(m.cost), 0) AS total_maintenance_cost,
+       MAX(m.service_date) AS last_service_date
+FROM vehicles v
+LEFT JOIN maintenance_records m ON m.vehicle_id = v.vehicle_id
+GROUP BY v.vehicle_id, v.brand, v.model, v.plate_no
+HAVING COALESCE(SUM(m.cost), 0) > 5000
+ORDER BY total_maintenance_cost DESC;
+-- Expected rows with the seeded maintenance records: Volkswagen Golf (06 MNO 505) — 1 service — 9,500.00 TRY — 2026-09-12; Toyota Corolla (06 ABC 101) — 1 service — 6,800.00 TRY — 2026-08-01. The Fiat Egea is excluded because its 4,200.00 TRY total is below the threshold, and vehicles with no service history are excluded by the HAVING clause.
