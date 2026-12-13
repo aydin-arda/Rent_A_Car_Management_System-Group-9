@@ -182,14 +182,20 @@ def add_booking():
         days = (end-start).days
         with db() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT daily_rate FROM vehicles WHERE vehicle_id=%s AND status='AVAILABLE'", (request.form["vehicle_id"],))
+                cur.execute("SELECT daily_rate FROM vehicles WHERE vehicle_id=%s AND status='AVAILABLE' FOR UPDATE", (request.form["vehicle_id"],))
                 v = cur.fetchone()
                 if not v:
                     raise ValueError("Selected vehicle is not available.")
+                cur.execute("""SELECT 1 FROM bookings
+                    WHERE vehicle_id=%s AND booking_status IN ('PENDING','CONFIRMED')
+                      AND pickup_date < %s AND return_date > %s""",
+                    (request.form["vehicle_id"], end, start))
+                if cur.fetchone():
+                    raise ValueError("Vehicle is already booked for these dates.")
                 total = days * float(v["daily_rate"])
                 cur.execute("""INSERT INTO bookings(customer_id,vehicle_id,pickup_branch_id,return_branch_id,pickup_date,return_date,booking_status,total_amount)
                     VALUES (%s,%s,%s,%s,%s,%s,'PENDING',%s)""",
-                    (customer_id,request.form["vehicle_id"],request.form["pickup_branch_id"],request.form["return_branch_id"],start,end,total))
+                    (customer_id,request.form["vehicle_id"],request.form["pickup_branch_id"],request.form["return_branch_id"],start,end,total))                             
         flash("Booking request created.", "success")
     except Exception as e:
         flash(f"Could not create booking: {e}", "error")
