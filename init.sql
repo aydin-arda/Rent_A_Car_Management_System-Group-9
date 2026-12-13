@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS branches (
     address VARCHAR(200) NOT NULL,
     phone VARCHAR(25) NOT NULL UNIQUE
 );
-
+ 
 CREATE TABLE IF NOT EXISTS customers (
     customer_id SERIAL PRIMARY KEY,
     user_id INTEGER UNIQUE REFERENCES app_users(user_id) ON DELETE SET NULL,
